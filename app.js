@@ -331,23 +331,36 @@ async function pantallaEditor(idTxt) {
   // --- Formato
   function formato(panel) {
     const f = p.formato;
+    f.medios_tier1 ??= [];
+    const cc = f.plantilla === "coca_cola";
     const casillas = [["mostrar_categoria", "Tema (categoría)", true], ["mostrar_lugar", "Lugar", true], ["mostrar_fecha", "Fecha y hora", true], ["mostrar_titulo_nota", "Titular de la nota", false], ["mostrar_resumen", "Resumen de la IA", true], ["mostrar_medio", "Medio", true], ["mostrar_liga", "Liga a la nota o testigo", true]];
+    if (cc) casillas.push(["mostrar_por_que_importa", "Línea «Por qué importa»", true], ["mostrar_replicas", "Línea «Réplicas»", true]);
     panel.innerHTML = `<div class="grid2">
       <div class="tarjeta"><h2>Contenido del mensaje</h2>
-        <label class="campo">Nombre en el encabezado<input type="text" id="etq" value="${esc(f.etiqueta ?? "")}" placeholder="${esc(p.marca)}"><span class="ayuda">Aparece como «🚨 ALERTA NOMBRE». Vacío = la marca.</span></label>
+        <label class="campo">Plantilla<select id="plantilla">
+          <option value="estandar" ${!cc ? "selected" : ""}>Estándar · 🚨 ALERTA MARCA</option>
+          <option value="coca_cola" ${cc ? "selected" : ""}>Semáforo · 🟡 ALERTA | TEMA · Nivel</option>
+        </select><span class="ayuda">${cc ? "La IA marca cada noticia como Alerta 🟡, Coyuntura 🟠 o Crisis 🔴, y la alerta lleva el tema, por qué importa y cuántos medios la han publicado." : "Encabezado con la marca, el tema, el lugar y el resumen."}</span></label>
+        <label class="campo">Nombre en el encabezado<input type="text" id="etq" value="${esc(f.etiqueta ?? "")}" placeholder="${esc(p.marca)}"><span class="ayuda">${cc ? "No aparece en el mensaje con esta plantilla; se usa en el asunto del correo." : "Aparece como «🚨 ALERTA NOMBRE». Vacío = la marca."}</span></label>
         <div class="casillas" style="margin:14px 0">${casillas.map(([k, t, def]) => `<label><input type="checkbox" data-k="${k}" ${(f[k] ?? def) ? "checked" : ""}> ${t}</label>`).join("")}</div>
+        ${cc ? `<div><label class="interruptor"><input type="checkbox" data-k="replicas_en_vivo" ${(f.replicas_en_vivo ?? true) ? "checked" : ""}> Subir el contador editando la alerta</label><p class="ayuda">Cuando otro medio publica la misma noticia no se manda otro mensaje: se reescribe el que ya se envió para que diga cuántos medios la traen.</p></div>` : ""}
         <label class="campo">Texto al final de cada alerta<input type="text" id="pie" value="${esc(f.pie ?? "")}" placeholder="Opcional, p. ej. «Monitoreo EFINFO»"></label></div>
       <div class="tarjeta"><h2>Vista previa</h2><div class="telegram"><div class="burbuja" id="prev">…</div></div>
-        <p class="ayuda">Con una nota de ejemplo. Las notas de radio, TV y prensa llevan la liga al testigo.</p></div></div>`;
+        <p class="ayuda">Con una nota de ejemplo. Las notas de radio, TV y prensa llevan la liga al testigo.</p></div></div>
+      ${cc ? `<div class="tarjeta"><h2>Medios prioritarios (Tier 1)</h2>
+        <p class="ayuda">Si alguno de estos publica la noticia, la línea de réplicas lo marca. Basta una parte del nombre: «Reforma» alcanza a «Reforma.com (sitio)».</p>
+        <div class="chips" id="chTier"></div><div class="fila"><input type="text" id="nTier" placeholder="Nuevo medio y Enter" style="flex:1"><button class="btn" id="aTier">Agregar</button></div></div>` : ""}`;
     const prev = async () => {
       try {
         const r = await api("vista_previa", { perfil: p });
         panel.querySelector("#prev").innerHTML = esc(r.html).replace(/&lt;(\/?)(b|i)&gt;/g, "<$1$2>");
       } catch (e) { panel.querySelector("#prev").textContent = "No se pudo generar la vista previa: " + e.message; }
     };
+    panel.querySelector("#plantilla").onchange = (e) => { f.plantilla = e.target.value; marcarSucio(); formato(panel); };
     panel.querySelector("#etq").oninput = (e) => { f.etiqueta = e.target.value; marcarSucio(); clearTimeout(prev.t); prev.t = setTimeout(prev, 400); };
     panel.querySelector("#pie").oninput = (e) => { f.pie = e.target.value; marcarSucio(); clearTimeout(prev.t); prev.t = setTimeout(prev, 400); };
     panel.querySelectorAll("input[data-k]").forEach((i) => (i.onchange = () => { f[i.dataset.k] = i.checked; marcarSucio(); prev(); }));
+    if (cc) listaChips(panel, "chTier", "nTier", "aTier", f.medios_tier1);
     prev();
   }
 
